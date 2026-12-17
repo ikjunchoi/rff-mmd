@@ -10,6 +10,10 @@ import jax.numpy as jnp
 import itertools
 
 
+def _bump(x, shift):
+    return np.exp(-1 / (1 - (4 * x + shift) ** 2))
+
+
 def G(x):
     """
     Function G defined in Section 5.4 of our paper.
@@ -17,9 +21,9 @@ def G(x):
     output: G(x): real number
     """
     if -1 < x and x < -0.5:
-        return np.exp(-1 / (1 - (4 * x + 3) ** 2))
+        return _bump(x, 3)
     if -0.5 < x and x < 0:
-        return - np.exp(-1 / ( 1 - (4 * x + 1) ** 2))   
+        return -_bump(x, 1)
     return 0    
     
 
@@ -100,16 +104,57 @@ def f_theta_sampler(
             non-negative integer (dimension of input of density)
     output: number_samples samples from f_theta
     """
-    density_max = 1 + perturbation_multiplier * p ** (-s) * np.exp(-d)  # maximum of f_theta
-    return rejection_sampler(
-        sampling_seed, 
-        lambda x: f_theta(x, p, s, perturbation_multiplier, f_theta_seed), 
-        d, 
-        density_max, 
-        number_samples, 
-        0, 
-        1,
-    )
+    weight = perturbation_multiplier * p ** (-s)
+    density_max = 1 + weight * np.exp(-d)
+    if f_theta_seed is None or d == 0:
+        return rejection_sampler(
+            sampling_seed,
+            lambda x: f_theta(x, p, s, perturbation_multiplier, f_theta_seed),
+            d,
+            density_max,
+            number_samples,
+            0,
+            1,
+        )
+
+    rs = np.random.RandomState(sampling_seed)
+    if number_samples <= 0:
+        return np.array([])
+    assert weight * np.exp(-d) <= 1, "density is negative"
+
+    theta = np.random.RandomState(f_theta_seed).choice([-1, 1], size=(p,) * d)
+    samples = np.empty((number_samples, d))
+    batch_size = min(number_samples, 4096)
+    filled = 0
+    while filled < number_samples:
+        # Each row keeps the original draw order: d coordinates, then the height.
+        draws = rs.random_sample((batch_size, d + 1))
+        candidates = draws[:, :d]
+        heights = draws[:, d] * density_max
+
+        # G has support in (-1, 0), so only the candidate's own cell contributes.
+        scaled = candidates * p
+        cells = np.minimum(scaled.astype(np.intp), p - 1)
+        offsets = scaled - (cells + 1)
+        bumps = np.zeros_like(offsets)
+        left = (-1 < offsets) & (offsets < -0.5)
+        right = (-0.5 < offsets) & (offsets < 0)
+        bumps[left] = _bump(offsets[left], 3)
+        bumps[right] = -_bump(offsets[right], 1)
+        signs = theta[tuple(cells.T)]
+        density = 1 + signs * bumps.prod(axis=1) * weight
+        accepted = heights <= density
+
+        # Use scalar arithmetic at near-ties, where rounding could change a decision.
+        tolerance = 8 * d * np.finfo(float).eps * np.maximum(1, np.abs(density))
+        for i in np.flatnonzero(np.abs(heights - density) <= tolerance):
+            contribution = signs[i] * np.prod([G(x) for x in offsets[i]])
+            accepted[i] = heights[i] <= 1 + contribution * weight
+
+        batch = candidates[accepted][:number_samples - filled]
+        samples[filled:filled + len(batch)] = batch
+        filled += len(batch)
+    return samples
 
 def sampler_perturbations(
     m,

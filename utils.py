@@ -77,7 +77,7 @@ def gaussian_data_generator2(key=random.PRNGKey(42),
 
 
 
-def result_viewer(experiment_name,RFFMMD12=True):
+def result_viewer(experiment_name, RFFMMD12=True, *, results_dir="results"):
     scale = 0.8
     f, axs = plt.subplots(sharey=True,figsize=(8,6))
     f.tight_layout()
@@ -142,8 +142,9 @@ def result_viewer(experiment_name,RFFMMD12=True):
                          2
                         ])
     
-    power = np.load(f"results/{experiment_name}_power.npy") 
-    varying = np.load(f"results/{experiment_name}_varying.npy") 
+    results_dir = Path(results_dir)
+    power = np.load(results_dir / f"{experiment_name}_power.npy")
+    varying = np.load(results_dir / f"{experiment_name}_varying.npy")
     for j in range(len(tests_names)):
         axs.plot(varying, power[j], color=colors[j], marker=markers[j], linestyle=styles[j], label=tests_names[j], markersize=markersize)
     axs.set_ylabel("Power", labelpad=10, fontsize=fs+2)

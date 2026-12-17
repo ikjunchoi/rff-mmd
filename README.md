@@ -20,9 +20,9 @@
 
 - `Scenario_2_HDgaussian.ipynb`: Runs the high-dimensional Gaussian experiments varying dimension, variance, and sample size.
 
-- `Scenario_3_MNIST.ipynb`: Runs the MNIST experiments for downsampled and original images while varying mixture rate and sample size.
+- `Scenario_3_Perturbed_Uniform.ipynb`: Runs the perturbed uniform experiments in one and two dimensions while varying perturbation scale and sample size.
 
-- `Scenario_4_Perturbed_Uniform.ipynb`: Runs the perturbed uniform experiments in one and two dimensions while varying perturbation scale and sample size.
+- `Scenario_4_MNIST.ipynb`: Runs the MNIST experiments for downsampled and original images while varying mixture rate and sample size.
 
 - `Experiment_computational_time.ipynb`: Measures and plots computational runtimes for the compared MMD statistics.
 
